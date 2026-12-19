@@ -1,0 +1,300 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>State Management App</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    margin: 0;
+    padding: 20px;
+}
+
+.container {
+    max-width: 650px;
+    margin: auto;
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px #0002;
+}
+
+h2 {
+    text-align: center;
+    color: #2563eb;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+button {
+    padding: 10px 15px;
+    margin: 5px 2px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    color: white;
+    background: #2563eb;
+}
+
+.delete {
+    background: #dc2626;
+}
+
+.edit {
+    background: #16a34a;
+}
+
+.error {
+    color: red;
+    font-size: 13px;
+}
+
+.record {
+    background: #f8fafc;
+    padding: 12px;
+    margin-top: 10px;
+    border-left: 4px solid #2563eb;
+    border-radius: 6px;
+}
+
+#search {
+    margin-top: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Student Management System</h2>
+
+<form id="studentForm">
+
+<input type="hidden" id="editId">
+
+<label>Student Name</label>
+<input type="text" id="name" placeholder="Enter student name">
+<div id="nameError" class="error"></div>
+
+<label>Email Address</label>
+<input type="email" id="email" placeholder="Enter email">
+<div id="emailError" class="error"></div>
+
+<label>Course</label>
+<select id="course">
+    <option value="">Select Course</option>
+    <option value="Computer Science">Computer Science</option>
+    <option value="Information Technology">Information Technology</option>
+    <option value="Electronics">Electronics</option>
+</select>
+<div id="courseError" class="error"></div>
+
+<button type="submit" id="submitBtn">Add Student</button>
+
+</form>
+
+<hr>
+
+<h3>Student Records</h3>
+
+<input type="text" id="search"
+placeholder="Search students..." oninput="renderData()">
+
+<div id="studentList"></div>
+
+</div>
+
+<script>
+
+// Application State
+let state = {
+    students: [],
+    editingId: null
+};
+
+// Form Elements
+const form = document.getElementById("studentForm");
+const nameInput = document.getElementById("name");
+const emailInput = document.getElementById("email");
+const courseInput = document.getElementById("course");
+
+// Form Submission
+form.addEventListener("submit", function(e) {
+    e.preventDefault();
+
+    const name = nameInput.value.trim();
+    const email = emailInput.value.trim();
+    const course = courseInput.value;
+
+    // Validation
+    document.getElementById("nameError").textContent = "";
+    document.getElementById("emailError").textContent = "";
+    document.getElementById("courseError").textContent = "";
+
+    let valid = true;
+
+    if (name.length < 2) {
+        document.getElementById("nameError").textContent =
+            "Enter at least 2 characters.";
+        valid = false;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        document.getElementById("emailError").textContent =
+            "Enter a valid email address.";
+        valid = false;
+    }
+
+    if (!course) {
+        document.getElementById("courseError").textContent =
+            "Please select a course.";
+        valid = false;
+    }
+
+    if (!valid) return;
+
+    // Check duplicate email
+    const duplicate = state.students.some(s =>
+        s.email.toLowerCase() === email.toLowerCase() &&
+        s.id !== state.editingId
+    );
+
+    if (duplicate) {
+        document.getElementById("emailError").textContent =
+            "Email already exists.";
+        return;
+    }
+
+    if (state.editingId !== null) {
+
+        // Update Existing Record
+        state.students = state.students.map(student =>
+            student.id === state.editingId
+            ? {...student, name, email, course}
+            : student
+        );
+
+        state.editingId = null;
+        document.getElementById("submitBtn").textContent =
+            "Add Student";
+
+    } else {
+
+        // Add New Record
+        state.students.push({
+            id: Date.now(),
+            name,
+            email,
+            course
+        });
+    }
+
+    form.reset();
+    renderData();
+});
+
+// Display Dynamic Data
+function renderData() {
+
+    const list = document.getElementById("studentList");
+    const search = document.getElementById("search")
+        .value.toLowerCase();
+
+    list.innerHTML = "";
+
+    const filtered = state.students.filter(student =>
+        student.name.toLowerCase().includes(search) ||
+        student.email.toLowerCase().includes(search) ||
+        student.course.toLowerCase().includes(search)
+    );
+
+    if (filtered.length === 0) {
+        list.innerHTML = "<p>No student records found.</p>";
+        return;
+    }
+
+    filtered.forEach(student => {
+
+        const div = document.createElement("div");
+        div.className = "record";
+
+        const title = document.createElement("strong");
+        title.textContent = student.name;
+
+        const details = document.createElement("p");
+        details.textContent =
+            student.email + " | " + student.course;
+
+        const editBtn = document.createElement("button");
+        editBtn.className = "edit";
+        editBtn.textContent = "Edit";
+        editBtn.onclick = () => editStudent(student.id);
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.className = "delete";
+        deleteBtn.textContent = "Delete";
+        deleteBtn.onclick = () => deleteStudent(student.id);
+
+        div.append(title, details, editBtn, deleteBtn);
+        list.appendChild(div);
+    });
+}
+
+// Edit Student
+function editStudent(id) {
+
+    const student = state.students.find(s => s.id === id);
+
+    if (!student) return;
+
+    nameInput.value = student.name;
+    emailInput.value = student.email;
+    courseInput.value = student.course;
+
+    state.editingId = id;
+
+    document.getElementById("submitBtn").textContent =
+        "Update Student";
+
+    window.scrollTo({top: 0, behavior: "smooth"});
+}
+
+// Delete Student
+function deleteStudent(id) {
+
+    if (!confirm("Delete this student record?")) return;
+
+    state.students = state.students.filter(s => s.id !== id);
+
+    if (state.editingId === id) {
+        state.editingId = null;
+        form.reset();
+        document.getElementById("submitBtn").textContent =
+            "Add Student";
+    }
+
+    renderData();
+}
+
+// Initial Rendering
+renderData();
+
+</script>
+
+</body>
+</html>
